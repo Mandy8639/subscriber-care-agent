@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscriber Care Agent — Simulation Dashboard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Subscriber Care Agent</h1>
+  <p class="sub">A telecom subscriber-care agent evaluated the Sierra way:
+  every scenario run <strong>8 times</strong> as a conversation simulation —
+  scored as a distribution, not a single pass.</p>
+  <p class="honest">Synthetic carrier, synthetic subscribers, deterministic
+  engine, $0, no model calls. The voice channel is a
+  <strong>transcript-level simulation</strong> (ASR-style noise on text) —
+  it is <strong>not</strong> real-time telephony.</p>
+</header>
+
+<section id="kpis" class="cards"></section>
+
+<section>
+  <h2>Text vs voice-simulation channel</h2>
+  <p>Identical scenarios and agent. The voice-sim channel renders each
+  subscriber message as a noisy transcript (homophone and number
+  confusions, dropped words, fillers) before the agent sees it.</p>
+  <div id="channels"></div>
+</section>
+
+<section>
+  <h2>Per-scenario pass-rates across runs</h2>
+  <p>Each cell is one run (green = pass, red = fail). A scenario at 5/8 is a
+  different problem from one at 8/8 — single-pass scoring cannot tell them
+  apart.</p>
+  <div id="scenarios"></div>
+</section>
+
+<section>
+  <h2>Failure clusters (all failed runs, by tag)</h2>
+  <div id="clusters"></div>
+</section>
+
+<section>
+  <h2>Experiment: standard (A) vs proactive (B) response policy</h2>
+  <p>Deterministic assignment by subscriber id. B additionally makes the
+  loyalty save offer on churn signals and proactively applies the gated
+  outage credit on confirmed outages.</p>
+  <div id="variants"></div>
+</section>
+
+<section>
+  <h2>Gated-write audit trail (sample)</h2>
+  <p>Every CRM write is proposed, decided by the approval policy, and
+  executed exactly once under an idempotency key. Sample of executed
+  writes from the simulation:</p>
+  <div id="audit"></div>
+</section>
+
+<footer>
+  <p>Scenario set is frozen and hash-locked
+  (<span id="hash"></span>). Reproduce:
+  <code>python sim/run_simulation.py --runs 8</code> ·
+  <a href="https://github.com/Mandy8639/subscriber-care-agent">source</a></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
