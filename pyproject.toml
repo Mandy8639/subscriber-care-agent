@@ -1,0 +1,9 @@
+[project]
+name = "subscriber-care-agent"
+version = "1.0.0"
+description = "Telecom subscriber-care agent evaluated with multi-run simulations (Sierra-style), a voice-simulation channel, gated exactly-once CRM writes, and an A/B personalization experiment. Deterministic, synthetic data, $0."
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
