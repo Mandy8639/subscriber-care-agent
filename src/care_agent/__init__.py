@@ -5,4 +5,4 @@ Deterministic, synthetic data, $0, no model calls.
 """
 
 __all__ = ["accounts", "agent", "gate", "kb", "policies", "scoring",
-           "simulation", "voicesim"]
+           "simulation", "voicesim", "partner"]

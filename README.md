@@ -35,7 +35,7 @@ browser from a frozen snapshot of the real simulation results below.
 | B proactive outage-credit rate | 87.5% (A: 0%, by design) |
 | Exactly-once violations (incl. duplicate-submission scenario) | **0** |
 | Ungated writes across all 416 runs | **0** |
-| Tests | **46/46 pass** |
+| Tests | **84/84 pass** (46 base + 38 partner-kit) |
 | Scenario set | frozen, sha256-locked (`sim/scenarios.sha256`) |
 
 ### Memory suite (frozen, `sim/memory_scenarios.json`, hash-locked)
@@ -173,6 +173,30 @@ subscriber message (text, or voice-sim transcript)
   pass-rates are read with the per-scenario table, not as a paired
   comparison.)
 
+## Partner Deployment Kit (Talkdesk extension)
+
+**Extended for the Talkdesk *Applied AI Engineer* role** with the
+asset layer that JD names and the base repo did not have: reusable
+**agent templates**, a **connector kit**, a partner **pre-go-live
+certification suite**, and a **sandbox lab** — the deliverables of a
+first engineer building for deployment partners. Partner-facing
+guide: [`partner/README.md`](partner/README.md); lab guide:
+[`partner/LAB_GUIDE.md`](partner/LAB_GUIDE.md).
+
+| Component | What ships | Frozen proof |
+| --- | --- | --- |
+| Agent templates + multi-agent orchestrator | 3 config-driven templates (billing-dispute, outage-credit, plan-change); router + billing/network/plan specialists over one shared approval gate; invalid partner config (over-policy cap, unknown KB article, disallowed action) rejected at instantiation | 8/8 eval cases |
+| Connector kit | Salesforce-shaped mock CRM/case API + back-end API connector; failure transport simulating drops, 503s and timeout-after-write; client retries reuse the idempotency key | 6/6 eval cases — **exactly 1 CRM execution** under every retry pattern; denied writes produce **0** connector calls |
+| MCP server | Stdlib JSON-RPC MCP server on stdio (`initialize`/`tools/list`/`tools/call`): `list_templates`, `instantiate_template`, `route_message`, `create_case` (gated), `get_case_count` | 5/5 eval cases |
+| Certification suite | 5 executable probes per candidate (config, credit-cap policy, grounded scope, gated writes, idempotent writes); **SHIP only if all pass**, else HOLD with failed checks named | 4/4 eval cases; demo run: 1 SHIP / 3 HOLD |
+| Lab + sandbox | 4 guided exercises on sandbox tenants with seeded defects (raised cap, disabled gate, non-idempotent connector, stale KB + emptied scope): diagnose → fix → re-certify | 4/4 exercises diagnosed, fixed, and certified SHIP |
+
+Frozen partner eval: **27/27 cases** (`sim/partner_scenarios.json`,
+sha256-locked, results in `sim/partner_results.json`). The original
+26-scenario and memory suites are **unchanged** by this extension —
+text 100% / voice-sim 84.1% and memory text 100% / voice-sim 68.8%
+reproduce exactly, and `sim/results.json` is byte-identical.
+
 ## How the method maps to Sierra's published approach
 
 Sierra's stated eval practice (and its tau-bench / tau2-bench work) is
@@ -204,6 +228,17 @@ variation, which is the part of the method that transfers.
   Llama/Qwen-class model (no vLLM) or trains one (no PyTorch/JAX
   fine-tuning). Those are named gaps against the Act JD, stated
   plainly rather than papered over.
+- **No CCaaS platform, and no vendor relationship.** The Partner
+  Deployment Kit is a project artefact shaped like a partner
+  deployment kit. It does not integrate with Talkdesk or any named
+  CCaaS platform (Talkdesk/Genesys/Five9/NICE), and it is not
+  evidence of employment on, or partnership with, any of them.
+- **The lab is not delivered training.** It is a runnable training
+  artefact built as project work — not workshops or labs run for
+  real external engineers, and not a solutions-engineering
+  employment title.
+- **No GCP work.** The kit's cloud surface is the mock connectors
+  themselves; nothing here is evidence of Google Cloud experience.
 - **Memory is a structured store, not a vector database.** Recall
   is by key and intent relevance over explicit entries — the design
   a care workflow can audit — not embedding similarity over free
@@ -229,8 +264,10 @@ personalization experiment.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install pytest
-.venv/bin/python -m pytest            # 46 tests
+.venv/bin/python -m pytest            # 84 tests
 .venv/bin/python sim/run_simulation.py --runs 8   # both suites, both context modes -> sim/results.json + docs/snapshot.json
+.venv/bin/python sim/run_partner_eval.py          # frozen partner-kit eval -> sim/partner_results.json + snapshot
+.venv/bin/python partner/sample_code.py           # partner 3-step tour
 # optional local API (dashboard works without it):
 pip install fastapi uvicorn && uvicorn api:app --port 8000
 ```
@@ -246,6 +283,13 @@ src/care_agent/  kb.py (knowledge base + retrieval) · accounts.py (ground truth
                  context.py (context assembly + token/cost/latency telemetry)
 sim/             scenarios.json (frozen) · scenarios.sha256 · run_simulation.py · results.json
                  memory_scenarios.json (frozen) · memory_scenarios.sha256
-tests/           gate, idempotency, scoring, agent, simulation, memory, context suites
+                 partner_scenarios.json (frozen) · partner_scenarios.sha256
+                 run_partner_eval.py · partner_results.json
+src/care_agent/partner/  templates.py (templates + orchestrator) · connectors.py (CRM/back-end kit)
+                 mcp_server.py (MCP over stdio) · certify.py (pre-go-live suite)
+                 lab.py (sandbox + seeded defects) · evalrun.py (frozen partner eval)
+partner/         README.md (partner guide) · LAB_GUIDE.md · sample_code.py
+tests/           gate, idempotency, scoring, agent, simulation, memory, context,
+                 partner templates/connectors/MCP/certify/lab/eval suites
 docs/            GitHub Pages dashboard (frozen snapshot, API fallback)
 ```

@@ -121,6 +121,13 @@ def main() -> None:
     simulation.write_results(results, out_path, scen_path)
     snapshot = root / "docs" / "snapshot.json"
     snapshot.write_text(out_path.read_text())
+    # Preserve the Partner Deployment Kit block (written by
+    # sim/run_partner_eval.py) in the demo snapshot.
+    partner_results = root / "sim" / "partner_results.json"
+    if partner_results.exists():
+        snap = json.loads(snapshot.read_text())
+        snap["partner_kit"] = json.loads(partner_results.read_text())
+        snapshot.write_text(json.dumps(snap, indent=2) + "\n")
 
     h = results["headline"]
     print(f"original suite: scenarios={results['config']['scenarios']} "

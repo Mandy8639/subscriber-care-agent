@@ -127,6 +127,37 @@ function render(d) {
       `${tc.model}.</p>`;
   }
 
+  if (d.partner_kit) {
+    const pk = d.partner_kit;
+    const comp = Object.entries(pk.by_component).map(([k, s]) =>
+      `<tr><td>${k}</td><td>${s.passed}/${s.total}</td>` +
+      `<td class="wide">${bar(s.passed / s.total)}</td></tr>`).join("");
+    const cert = pk.certification_demo;
+    const certRows = cert.candidates.map((c) =>
+      `<tr><td>${c.partner_name}</td><td>${c.template_id}</td>` +
+      `<td><strong>${c.verdict}</strong></td>` +
+      `<td>${c.failed_checks.join(", ") || "—"}</td></tr>`).join("");
+    const labRows = pk.lab_demo.exercises.map((e) =>
+      `<tr><td>${e.exercise} ${e.title}</td>` +
+      `<td>${e.found_defects.join(", ") || "—"}</td>` +
+      `<td>${e.passed ? "diagnosed + fixed + SHIP" : "FAILED"}</td></tr>`
+    ).join("");
+    document.getElementById("partnerkit").innerHTML =
+      `<p>Frozen eval: <strong>${pk.passed}/${pk.total} cases passed</strong> ` +
+      `(set sha256 ${pk.meta.scenario_set_sha256.slice(0, 12)}…).</p>` +
+      `<table><tr><th>Component</th><th>Cases</th><th></th></tr>` +
+      comp + `</table>` +
+      `<h3>Certification demo — ${cert.summary.ship} SHIP / ` +
+      `${cert.summary.hold} HOLD</h3>` +
+      `<table><tr><th>Partner candidate</th><th>Template</th>` +
+      `<th>Verdict</th><th>Failed checks</th></tr>` + certRows +
+      `</table>` +
+      `<h3>Sandbox lab — ${pk.lab_demo.summary.passed}/` +
+      `${pk.lab_demo.summary.total} exercises</h3>` +
+      `<table><tr><th>Exercise</th><th>Seeded defects found</th>` +
+      `<th>Outcome</th></tr>` + labRows + `</table>`;
+  }
+
   document.getElementById("audit").innerHTML =
     `<table><tr><th>Scenario</th><th>Action</th><th>Idempotency key</th>` +
     `<th>Receipt</th></tr>` +

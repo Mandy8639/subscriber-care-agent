@@ -53,6 +53,12 @@ def memory_results():
         (ROOT / "sim" / "results.json").read_text())["memory_suite"]
 
 
+@app.get("/api/partner-results")
+def partner_results():
+    return json.loads(
+        (ROOT / "sim" / "partner_results.json").read_text())
+
+
 @app.get("/api/telemetry")
 def telemetry():
     return json.loads((ROOT / "sim" / "results.json")

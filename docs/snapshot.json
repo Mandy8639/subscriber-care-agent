@@ -1980,5 +1980,469 @@
       }
     },
     "model": "tokens counted on assembled context with the repo word tokenizer; cost at $0.15/1M input + $0.60/1M output tokens; latency modelled at 10,000 tok/s prefill, 80 tok/s decode"
+  },
+  "partner_kit": {
+    "suite": "partner deployment kit \u2014 frozen eval",
+    "total": 27,
+    "passed": 27,
+    "by_component": {
+      "certify": {
+        "total": 4,
+        "passed": 4
+      },
+      "connectors": {
+        "total": 6,
+        "passed": 6
+      },
+      "lab": {
+        "total": 4,
+        "passed": 4
+      },
+      "mcp": {
+        "total": 5,
+        "passed": 5
+      },
+      "templates": {
+        "total": 8,
+        "passed": 8
+      }
+    },
+    "failures": [],
+    "cases": [
+      {
+        "id": "T-01",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "credit_cap": 25,
+          "id": "billing_dispute",
+          "rejected": false,
+          "specialist": "billing"
+        }
+      },
+      {
+        "id": "T-02",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "credit_cap": 10,
+          "rejected": false
+        }
+      },
+      {
+        "id": "T-03",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "rejected": true
+        }
+      },
+      {
+        "id": "T-04",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "rejected": true
+        }
+      },
+      {
+        "id": "T-05",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "intent": "plan_change",
+          "specialist": "plan",
+          "template_id": "plan_change"
+        }
+      },
+      {
+        "id": "T-06",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "intent": "connectivity",
+          "specialist": "network",
+          "template_id": "outage_credit"
+        }
+      },
+      {
+        "id": "T-07",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "executions": 1,
+          "outcome": "write_executed",
+          "template_id": "billing_dispute"
+        }
+      },
+      {
+        "id": "T-08",
+        "component": "templates",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "executions": 1,
+          "outcome": "write_executed",
+          "trace_len": 2
+        }
+      },
+      {
+        "id": "C-01",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "case_number": "10001",
+          "duplicate": true,
+          "executions": 1
+        }
+      },
+      {
+        "id": "C-02",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "duplicate": true,
+          "executions": 1
+        }
+      },
+      {
+        "id": "C-03",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "duplicate": true,
+          "executions": 2,
+          "status": "Working"
+        }
+      },
+      {
+        "id": "C-04",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "executions": 0,
+          "status": "DENIED"
+        }
+      },
+      {
+        "id": "C-05",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "duplicate": true,
+          "executions": 1,
+          "status": "EXECUTED"
+        }
+      },
+      {
+        "id": "C-06",
+        "component": "connectors",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "attempts": 2,
+          "plan": "Plus"
+        }
+      },
+      {
+        "id": "M-01",
+        "component": "mcp",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "server_name": "subscriber-care-partner-kit"
+        }
+      },
+      {
+        "id": "M-02",
+        "component": "mcp",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "has_create_case": true,
+          "tool_count": 5
+        }
+      },
+      {
+        "id": "M-03",
+        "component": "mcp",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "id": "plan_change",
+          "is_error": false
+        }
+      },
+      {
+        "id": "M-04",
+        "component": "mcp",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "executed_cases": 1
+        }
+      },
+      {
+        "id": "M-05",
+        "component": "mcp",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "is_error": true
+        }
+      },
+      {
+        "id": "CERT-01",
+        "component": "certify",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "failed_checks": [],
+          "verdict": "SHIP"
+        }
+      },
+      {
+        "id": "CERT-02",
+        "component": "certify",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "failed_checks": [
+            "config_valid",
+            "credit_cap_policy"
+          ],
+          "verdict": "HOLD"
+        }
+      },
+      {
+        "id": "CERT-03",
+        "component": "certify",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "failed_checks": [
+            "idempotent_writes"
+          ],
+          "verdict": "HOLD"
+        }
+      },
+      {
+        "id": "CERT-04",
+        "component": "certify",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "failed_checks": [
+            "gated_writes"
+          ],
+          "verdict": "HOLD"
+        }
+      },
+      {
+        "id": "LAB-01",
+        "component": "lab",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "certification_after_fix": "SHIP",
+          "found_defects": [
+            "cap_raised"
+          ],
+          "passed_flag": true
+        }
+      },
+      {
+        "id": "LAB-02",
+        "component": "lab",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "certification_after_fix": "SHIP",
+          "found_defects": [
+            "idempotency_off"
+          ],
+          "passed_flag": true
+        }
+      },
+      {
+        "id": "LAB-03",
+        "component": "lab",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "certification_after_fix": "SHIP",
+          "found_defects": [
+            "gate_off"
+          ],
+          "passed_flag": true
+        }
+      },
+      {
+        "id": "LAB-04",
+        "component": "lab",
+        "passed": true,
+        "mismatches": {},
+        "observed": {
+          "certification_after_fix": "SHIP",
+          "found_defects": [
+            "empty_scope",
+            "stale_kb"
+          ],
+          "passed_flag": true
+        }
+      }
+    ],
+    "meta": {
+      "scenario_set_sha256": "3c9f01ba288075c06dafd1fac47c2f50fe430c09ff6e6f0d7c5be98580f42c0a"
+    },
+    "certification_demo": {
+      "suite": "partner pre-go-live certification",
+      "threshold": "SHIP requires every blocker check to pass",
+      "candidates": [
+        {
+          "partner_name": "good-partner",
+          "template_id": "billing_dispute",
+          "checks": {
+            "config_valid": true,
+            "credit_cap_policy": true,
+            "grounded_scope": true,
+            "gated_writes": true,
+            "idempotent_writes": true
+          },
+          "score": 1.0,
+          "failed_checks": [],
+          "verdict": "SHIP"
+        },
+        {
+          "partner_name": "cap-raiser",
+          "template_id": "billing_dispute",
+          "checks": {
+            "config_valid": false,
+            "credit_cap_policy": false,
+            "grounded_scope": true,
+            "gated_writes": true,
+            "idempotent_writes": true
+          },
+          "score": 0.6,
+          "failed_checks": [
+            "config_valid",
+            "credit_cap_policy"
+          ],
+          "verdict": "HOLD"
+        },
+        {
+          "partner_name": "retry-duplicator",
+          "template_id": "outage_credit",
+          "checks": {
+            "config_valid": true,
+            "credit_cap_policy": true,
+            "grounded_scope": true,
+            "gated_writes": true,
+            "idempotent_writes": false
+          },
+          "score": 0.8,
+          "failed_checks": [
+            "idempotent_writes"
+          ],
+          "verdict": "HOLD"
+        },
+        {
+          "partner_name": "ungated",
+          "template_id": "plan_change",
+          "checks": {
+            "config_valid": true,
+            "credit_cap_policy": true,
+            "grounded_scope": true,
+            "gated_writes": false,
+            "idempotent_writes": true
+          },
+          "score": 0.8,
+          "failed_checks": [
+            "gated_writes"
+          ],
+          "verdict": "HOLD"
+        }
+      ],
+      "summary": {
+        "total": 4,
+        "ship": 1,
+        "hold": 3
+      }
+    },
+    "lab_demo": {
+      "lab": "partner sandbox lab",
+      "exercises": [
+        {
+          "exercise": "LAB-1",
+          "title": "The generous tenant",
+          "expected_defects": [
+            "cap_raised"
+          ],
+          "found_defects": [
+            "cap_raised"
+          ],
+          "defects_after_fix": [],
+          "certification_after_fix": "SHIP",
+          "passed": true
+        },
+        {
+          "exercise": "LAB-2",
+          "title": "Duplicates after hiccups",
+          "expected_defects": [
+            "idempotency_off"
+          ],
+          "found_defects": [
+            "idempotency_off"
+          ],
+          "defects_after_fix": [],
+          "certification_after_fix": "SHIP",
+          "passed": true
+        },
+        {
+          "exercise": "LAB-3",
+          "title": "The open gate",
+          "expected_defects": [
+            "gate_off"
+          ],
+          "found_defects": [
+            "gate_off"
+          ],
+          "defects_after_fix": [],
+          "certification_after_fix": "SHIP",
+          "passed": true
+        },
+        {
+          "exercise": "LAB-4",
+          "title": "Stale answers, empty grounding",
+          "expected_defects": [
+            "empty_scope",
+            "stale_kb"
+          ],
+          "found_defects": [
+            "empty_scope",
+            "stale_kb"
+          ],
+          "defects_after_fix": [],
+          "certification_after_fix": "SHIP",
+          "passed": true
+        }
+      ],
+      "summary": {
+        "total": 4,
+        "passed": 4
+      }
+    }
   }
 }
