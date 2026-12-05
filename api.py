@@ -41,10 +41,28 @@ def scenarios():
     return simulation.load_scenarios(ROOT / "sim" / "scenarios.json")
 
 
+@app.get("/api/memory-scenarios")
+def memory_scenarios():
+    return simulation.load_scenarios(
+        ROOT / "sim" / "memory_scenarios.json")
+
+
+@app.get("/api/memory-results")
+def memory_results():
+    return json.loads(
+        (ROOT / "sim" / "results.json").read_text())["memory_suite"]
+
+
+@app.get("/api/telemetry")
+def telemetry():
+    return json.loads((ROOT / "sim" / "results.json")
+                      .read_text())["telemetry_comparison"]
+
+
 @app.post("/api/run")
-def run(runs: int = 8):
-    scen = simulation.load_scenarios(ROOT / "sim" / "scenarios.json")
-    out = simulation.run_simulation(scen, runs_per_scenario=runs)
-    simulation.write_results(out, ROOT / "sim" / "results.json",
-                              ROOT / "sim" / "scenarios.json")
-    return out
+def run():
+    import subprocess
+    subprocess.run(
+        [sys.executable, str(ROOT / "sim" / "run_simulation.py")],
+        check=True, capture_output=True, text=True)
+    return json.loads((ROOT / "sim" / "results.json").read_text())

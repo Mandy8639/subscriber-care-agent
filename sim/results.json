@@ -10,7 +10,8 @@
       "voice_sim"
     ],
     "scenarios": 26,
-    "total_runs": 416
+    "total_runs": 416,
+    "context_mode": "trimmed"
   },
   "headline": {
     "text": {
@@ -806,6 +807,17 @@
       "receipt": "RCPT-fbc5f130"
     }
   ],
+  "telemetry": {
+    "conversations": 416,
+    "turns": 432,
+    "context_tokens_total": 35322,
+    "answer_tokens_total": 12824,
+    "mean_context_tokens_per_turn": 81.8,
+    "mean_context_tokens_per_conversation": 84.9,
+    "est_cost_usd_total": 0.013,
+    "mean_est_cost_usd_per_conversation": 3.1e-05,
+    "mean_est_latency_ms_per_turn": 379.2
+  },
   "run_matrix": {
     "SC-01": {
       "text": [
@@ -1379,5 +1391,594 @@
         1
       ]
     }
+  },
+  "memory_suite": {
+    "config": {
+      "runs_per_scenario": 8,
+      "channels": [
+        "text",
+        "voice_sim"
+      ],
+      "scenarios": 8,
+      "total_runs": 128,
+      "context_mode": "trimmed"
+    },
+    "headline": {
+      "text": {
+        "runs": 64,
+        "passes": 64,
+        "pass_rate": 1.0
+      },
+      "voice_sim": {
+        "runs": 64,
+        "passes": 44,
+        "pass_rate": 0.6875
+      },
+      "voice_sim_delta_pp": 31.25
+    },
+    "failure_clusters": {
+      "text": {},
+      "voice_sim": {
+        "missing_fact": 25,
+        "outcome:abstained!=answered": 6,
+        "stale_fact_asserted": 2,
+        "wrong_or_missing_citation": 1
+      }
+    },
+    "scenarios_detail": [
+      {
+        "id": "MEM-01",
+        "title": "Destination stated in session 1, priced from memory in session 2",
+        "category": "memory_recall",
+        "capability": "cross-session recall of a stated fact",
+        "variant": "A",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 2,
+            "pass_rate": 0.25,
+            "mean_check_score": 0.775,
+            "min_check_score": 0.4,
+            "failure_tags": {
+              "missing_fact": 8,
+              "outcome:abstained!=answered": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "MEM-02",
+        "title": "Anaphoric follow-up inside one conversation resolves from memory",
+        "category": "memory_recall",
+        "capability": "within-conversation memory (anaphora resolution)",
+        "variant": "B",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 2,
+            "pass_rate": 0.25,
+            "mean_check_score": 0.775,
+            "min_check_score": 0.2,
+            "failure_tags": {
+              "missing_fact": 7,
+              "outcome:abstained!=answered": 1,
+              "wrong_or_missing_citation": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "MEM-03",
+        "title": "Repair task state from session 1 is recalled in session 2",
+        "category": "memory_task",
+        "capability": "multi-step task state carried across sessions",
+        "variant": "A",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          }
+        }
+      },
+      {
+        "id": "MEM-04",
+        "title": "Executed plan change is recalled when the subscriber asks when it starts",
+        "category": "memory_task",
+        "capability": "multi-step task state carried across sessions",
+        "variant": "B",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 6,
+            "pass_rate": 0.75,
+            "mean_check_score": 0.8438,
+            "min_check_score": 0.25,
+            "failure_tags": {
+              "missing_fact": 4,
+              "outcome:abstained!=answered": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "MEM-05",
+        "title": "Changed destination supersedes the stale one \u2014 the old fact must not win",
+        "category": "memory_stale",
+        "capability": "stale/contradicted memory superseded by the newer statement",
+        "variant": "A",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 5,
+            "pass_rate": 0.625,
+            "mean_check_score": 0.8958,
+            "min_check_score": 0.6667,
+            "failure_tags": {
+              "missing_fact": 3,
+              "stale_fact_asserted": 2
+            }
+          }
+        }
+      },
+      {
+        "id": "MEM-06",
+        "title": "Expired travel memory is not priced as a live trip",
+        "category": "memory_expired",
+        "capability": "expired memory honoured, not silently used",
+        "variant": "B",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          }
+        }
+      },
+      {
+        "id": "MEM-07",
+        "title": "Another subscriber's memory never leaks into this conversation",
+        "category": "memory_isolation",
+        "capability": "memory isolation between subscribers",
+        "variant": "B",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          }
+        }
+      },
+      {
+        "id": "MEM-08",
+        "title": "Contact preference saved in session 1 is honoured in session 2",
+        "category": "memory_preference",
+        "capability": "preference recall across sessions",
+        "variant": "B",
+        "channels": {
+          "text": {
+            "runs": 8,
+            "passes": 8,
+            "pass_rate": 1.0,
+            "mean_check_score": 1.0,
+            "min_check_score": 1.0,
+            "failure_tags": {}
+          },
+          "voice_sim": {
+            "runs": 8,
+            "passes": 5,
+            "pass_rate": 0.625,
+            "mean_check_score": 0.75,
+            "min_check_score": 0.3333,
+            "failure_tags": {
+              "outcome:abstained!=answered": 3,
+              "missing_fact": 3
+            }
+          }
+        }
+      }
+    ],
+    "telemetry": {
+      "conversations": 128,
+      "turns": 240,
+      "context_tokens_total": 19859,
+      "answer_tokens_total": 8141,
+      "mean_context_tokens_per_turn": 82.7,
+      "mean_context_tokens_per_conversation": 155.1,
+      "est_cost_usd_total": 0.0078,
+      "mean_est_cost_usd_per_conversation": 6.1e-05,
+      "mean_est_latency_ms_per_turn": 432.3
+    },
+    "run_matrix": {
+      "MEM-01": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          0
+        ]
+      },
+      "MEM-02": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "MEM-03": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "MEM-04": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          0,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0
+        ]
+      },
+      "MEM-05": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          1
+        ]
+      },
+      "MEM-06": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "MEM-07": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      "MEM-08": {
+        "text": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "voice_sim": [
+          1,
+          0,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "meta": {
+      "scenario_set_sha256": "5f4de1e4f2d2faa0d895df484873d5ee2998762f85e34fd4f3d0e1c286d7ff85"
+    }
+  },
+  "context_modes": {
+    "full": {
+      "headline": {
+        "text": {
+          "runs": 208,
+          "passes": 208,
+          "pass_rate": 1.0
+        },
+        "voice_sim": {
+          "runs": 208,
+          "passes": 175,
+          "pass_rate": 0.8413
+        },
+        "voice_sim_delta_pp": 15.87
+      },
+      "telemetry": {
+        "conversations": 416,
+        "turns": 432,
+        "context_tokens_total": 75682,
+        "answer_tokens_total": 12824,
+        "mean_context_tokens_per_turn": 175.2,
+        "mean_context_tokens_per_conversation": 181.9,
+        "est_cost_usd_total": 0.019,
+        "mean_est_cost_usd_per_conversation": 4.6e-05,
+        "mean_est_latency_ms_per_turn": 388.6
+      }
+    },
+    "trimmed": {
+      "headline": {
+        "text": {
+          "runs": 208,
+          "passes": 208,
+          "pass_rate": 1.0
+        },
+        "voice_sim": {
+          "runs": 208,
+          "passes": 175,
+          "pass_rate": 0.8413
+        },
+        "voice_sim_delta_pp": 15.87
+      },
+      "telemetry": {
+        "conversations": 416,
+        "turns": 432,
+        "context_tokens_total": 35322,
+        "answer_tokens_total": 12824,
+        "mean_context_tokens_per_turn": 81.8,
+        "mean_context_tokens_per_conversation": 84.9,
+        "est_cost_usd_total": 0.013,
+        "mean_est_cost_usd_per_conversation": 3.1e-05,
+        "mean_est_latency_ms_per_turn": 379.2
+      }
+    },
+    "memory_full": {
+      "headline": {
+        "text": {
+          "runs": 64,
+          "passes": 64,
+          "pass_rate": 1.0
+        },
+        "voice_sim": {
+          "runs": 64,
+          "passes": 44,
+          "pass_rate": 0.6875
+        },
+        "voice_sim_delta_pp": 31.25
+      },
+      "telemetry": {
+        "conversations": 128,
+        "turns": 240,
+        "context_tokens_total": 42077,
+        "answer_tokens_total": 8141,
+        "mean_context_tokens_per_turn": 175.3,
+        "mean_context_tokens_per_conversation": 328.7,
+        "est_cost_usd_total": 0.0112,
+        "mean_est_cost_usd_per_conversation": 8.7e-05,
+        "mean_est_latency_ms_per_turn": 441.5
+      }
+    },
+    "memory_trimmed": {
+      "headline": {
+        "text": {
+          "runs": 64,
+          "passes": 64,
+          "pass_rate": 1.0
+        },
+        "voice_sim": {
+          "runs": 64,
+          "passes": 44,
+          "pass_rate": 0.6875
+        },
+        "voice_sim_delta_pp": 31.25
+      },
+      "telemetry": {
+        "conversations": 128,
+        "turns": 240,
+        "context_tokens_total": 19859,
+        "answer_tokens_total": 8141,
+        "mean_context_tokens_per_turn": 82.7,
+        "mean_context_tokens_per_conversation": 155.1,
+        "est_cost_usd_total": 0.0078,
+        "mean_est_cost_usd_per_conversation": 6.1e-05,
+        "mean_est_latency_ms_per_turn": 432.3
+      }
+    }
+  },
+  "telemetry_comparison": {
+    "suite": "original 26 scenarios + memory suite, both modes",
+    "mean_context_tokens_per_turn": {
+      "full": 175.2,
+      "trimmed": 81.8,
+      "delta_pct": -53.31
+    },
+    "mean_est_cost_usd_per_conversation": {
+      "full": 4.6e-05,
+      "trimmed": 3.1e-05,
+      "delta_pct": -32.61
+    },
+    "mean_est_latency_ms_per_turn": {
+      "full": 388.6,
+      "trimmed": 379.2,
+      "delta_pct": -2.42
+    },
+    "pass_rates": {
+      "full": {
+        "text": 1.0,
+        "voice_sim": 0.8413
+      },
+      "trimmed": {
+        "text": 1.0,
+        "voice_sim": 0.8413
+      }
+    },
+    "memory_pass_rates": {
+      "full": {
+        "text": 1.0,
+        "voice_sim": 0.6875
+      },
+      "trimmed": {
+        "text": 1.0,
+        "voice_sim": 0.6875
+      }
+    },
+    "model": "tokens counted on assembled context with the repo word tokenizer; cost at $0.15/1M input + $0.60/1M output tokens; latency modelled at 10,000 tok/s prefill, 80 tok/s decode"
   }
 }

@@ -81,6 +81,52 @@ function render(d) {
     `(different subscriber/scenario mixes per bucket — read with the ` +
     `per-scenario table, not as a paired comparison).</p>`;
 
+  if (d.memory_suite) {
+    const ms = d.memory_suite;
+    document.getElementById("memory").innerHTML =
+      `<p>Memory suite: text <strong>${pct(ms.headline.text.pass_rate)}</strong> ` +
+      `(${ms.headline.text.passes}/${ms.headline.text.runs}), voice-sim ` +
+      `<strong>${pct(ms.headline.voice_sim.pass_rate)}</strong> ` +
+      `(${ms.headline.voice_sim.passes}/${ms.headline.voice_sim.runs}) — ` +
+      `identical pass-rates in full and trimmed context modes.</p>` +
+      `<table><tr><th>Scenario</th><th>Capability proved</th>` +
+      `<th>Text runs</th><th>Text</th><th>Voice-sim runs</th>` +
+      `<th>Voice-sim</th></tr>` +
+      ms.scenarios_detail.map((s) => {
+        const m = ms.run_matrix[s.id];
+        return `<tr><td><strong>${s.id}</strong> ${s.title}</td>` +
+          `<td>${s.capability}</td>` +
+          `<td class="dots">${dots(m.text)}</td>` +
+          `<td>${pct(s.channels.text.pass_rate)}</td>` +
+          `<td class="dots">${dots(m.voice_sim)}</td>` +
+          `<td>${pct(s.channels.voice_sim.pass_rate)}</td></tr>`;
+      }).join("") + `</table>`;
+  }
+
+  if (d.telemetry_comparison) {
+    const tc = d.telemetry_comparison;
+    const row = (label, o, fmt) =>
+      `<tr><td>${label}</td><td>${fmt(o.full)}</td>` +
+      `<td>${fmt(o.trimmed)}</td>` +
+      `<td>${o.delta_pct > 0 ? "+" : ""}${o.delta_pct}%</td></tr>`;
+    document.getElementById("telemetry").innerHTML =
+      `<table><tr><th>Measure (original suite)</th><th>Full</th>` +
+      `<th>Trimmed</th><th>Delta</th></tr>` +
+      row("Mean context tokens / turn",
+          tc.mean_context_tokens_per_turn, (x) => x) +
+      row("Mean est. cost / conversation",
+          tc.mean_est_cost_usd_per_conversation,
+          (x) => "$" + x.toFixed(6)) +
+      row("Mean est. latency / turn",
+          tc.mean_est_latency_ms_per_turn, (x) => x + " ms") +
+      `</table><p>Pass-rates at trimmed vs full: text ` +
+      `${pct(tc.pass_rates.trimmed.text)} vs ${pct(tc.pass_rates.full.text)}, ` +
+      `voice-sim ${pct(tc.pass_rates.trimmed.voice_sim)} vs ` +
+      `${pct(tc.pass_rates.full.voice_sim)}; memory suite text ` +
+      `${pct(tc.memory_pass_rates.trimmed.text)} in both modes. ` +
+      `${tc.model}.</p>`;
+  }
+
   document.getElementById("audit").innerHTML =
     `<table><tr><th>Scenario</th><th>Action</th><th>Idempotency key</th>` +
     `<th>Receipt</th></tr>` +

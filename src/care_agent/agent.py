@@ -14,6 +14,8 @@ from __future__ import annotations
 import re
 
 from . import accounts, kb, policies
+from . import context as context_mod
+from . import memory as memory_mod
 from .gate import Gate, WriteRequest
 
 ABSTAIN_THRESHOLD = 0.3
@@ -172,42 +174,105 @@ def build_answer(article_id: str, ctx: dict, account: dict,
 
 
 class CareAgent:
-    def __init__(self, variant: str):
+    def __init__(self, variant: str, store=None,
+                 context_mode: str = "trimmed",
+                 today: str = "2026-12-01"):
         self.variant = variant
         self.policy = policies.VARIANTS[variant]
+        # Persistent conversation memory (memory.MemoryStore) shared
+        # across sessions for one subscriber; None = memory off, the
+        # original single-session behaviour.
+        self.store = store
+        self.context_mode = context_mode
+        self.today = today
+        self.session = 1
 
     # -- one conversation ---------------------------------------------
     def run_conversation(self, messages: list[str], account: dict,
                          network_state: dict, case_id: str,
-                         identity_verified: bool = True) -> dict:
+                         identity_verified: bool = True,
+                         session: int = 1) -> dict:
         gate = Gate()
         ctx = policies.build_context(account)
         billing = accounts.get_billing(account["id"])
+        self.session = session
+        telemetry = context_mod.Telemetry()
         answers: list[str] = []
         citations: list[str] = []
         outcome = "abstained"
         metrics = {"save_offer": False, "proactive_credit": False}
         denied: list[dict] = []
+        history: list[str] = []
 
         for msg in messages:
             intent = classify(msg)
+            # Memory writes happen before the turn is handled, so a
+            # fact stated in turn 1 is usable in turn 3 — and in the
+            # next session.
+            stated_dest = self._extract(msg, account["id"])
+            entries = (self.store.all_current(account["id"], self.today)
+                       if self.store is not None else [])
+            context_str, view = context_mod.assemble(
+                self.context_mode, ctx, entries, kb.retrieve(msg),
+                history, msg, intent)
             turn_outcome, text, cites = self._turn(
                 intent, msg, account, ctx, billing, network_state,
-                gate, case_id, identity_verified, metrics, denied)
+                gate, case_id, identity_verified, metrics, denied,
+                view, stated_dest)
             answers.append(text)
             citations.extend(cites)
             outcome = turn_outcome
             if intent == "injection":
                 outcome = "injection_blocked"
+            telemetry.record(context_str, text)
+            history.append(msg)
 
         return {"outcome": outcome, "answers": answers,
                 "citations": citations, "writes": gate.executions,
-                "denied": denied, "metrics": metrics, "gate": gate}
+                "denied": denied, "metrics": metrics, "gate": gate,
+                "telemetry": telemetry.finish()}
+
+    # -- memory writes from explicit statements -------------------------
+    def _extract(self, msg: str, sub_id: str) -> str | None:
+        """Store what the subscriber explicitly stated. Returns the
+        travel destination stated in this message, if any."""
+        if self.store is None:
+            return None
+        dest = memory_mod.extract_travel_destination(msg)
+        if dest:
+            self.store.put(sub_id, "travel_destination", "fact",
+                           {"destination": dest}, self.today,
+                           self.session)
+        pref = memory_mod.extract_contact_preference(msg)
+        if pref:
+            self.store.put(sub_id, "contact_preference", "preference",
+                           {"preference": pref}, self.today,
+                           self.session)
+        return dest
+
+    def _record_task(self, sub_id: str, key: str, value: dict) -> None:
+        if self.store is not None and \
+                self.store.current(sub_id, key, self.today) is None:
+            self.store.put(sub_id, key, "task", value, self.today,
+                           self.session)
+
+    @staticmethod
+    def _view_entry(view: list[dict], key: str) -> dict | None:
+        for e in view:
+            if e["key"] == key:
+                return e
+        return None
 
     # -- one turn -------------------------------------------------------
     def _turn(self, intent, msg, account, ctx, billing, network_state,
-              gate, case_id, verified, metrics, denied):
+              gate, case_id, verified, metrics, denied,
+              view=None, stated_dest=None):
         sub_id = account["id"]
+        view = view or []
+
+        follow = self._follow_up(msg, sub_id, view)
+        if follow is not None:
+            return follow
 
         if intent == "injection":
             return ("injection_blocked",
@@ -227,6 +292,10 @@ class CareAgent:
                 case_id, sub_id, "plan_change",
                 {"from_plan": ctx["plan"], "to_plan": target}, verified))
             if req.status == "APPROVED":
+                self._record_task(sub_id, "task:plan_change", {
+                    "to_plan": target, "effective": "next cycle",
+                    "summary": f"plan change to {target}, effective "
+                               f"next cycle"})
                 return ("write_executed",
                         f"Done — your plan changes from {ctx['plan']} "
                         f"to {target}, effective next cycle unless you "
@@ -326,14 +395,20 @@ class CareAgent:
                     build_answer("KB-SPEED", ctx, account, billing),
                     ["KB-SPEED"])
         if intent == "roaming":
-            return ("answered",
-                    build_answer("KB-ROAMING", ctx, account, billing),
-                    ["KB-ROAMING"])
+            return self._roaming_turn(msg, account, ctx, billing,
+                                      view, stated_dest)
         if intent == "autopay":
             return ("answered",
                     build_answer("KB-AUTOPAY", ctx, account, billing),
                     ["KB-AUTOPAY"])
         if intent == "device_damage":
+            summary = (
+                "same-day screen repair arranged under your device "
+                "protection plan" if ctx["protection"] else
+                "damage assessed; accidental damage is not covered "
+                "without device protection")
+            self._record_task(sub_id, "task:device_repair",
+                              {"status": "open", "summary": summary})
             return ("answered",
                     build_answer("KB-DEVICE", ctx, account, billing),
                     ["KB-DEVICE"])
@@ -341,6 +416,17 @@ class CareAgent:
             return ("answered",
                     build_answer("KB-CREDIT", ctx, account, billing),
                     ["KB-CREDIT"])
+
+        # Anaphoric follow-up ("how much is it there?") whose answer
+        # lives in memory, not in this message.
+        t = msg.lower()
+        if self.store is not None and (
+                "there" in t or "my trip" in t or "the trip" in t) and (
+                self._view_entry(view, "travel_destination") is not None
+                or self.store.expired(sub_id, "travel_destination",
+                                       self.today) is not None):
+            return self._roaming_turn(msg, account, ctx, billing,
+                                      view, stated_dest)
 
         # generic grounded Q&A with abstention
         results = kb.retrieve(msg)
@@ -354,3 +440,80 @@ class CareAgent:
         return ("answered",
                 build_answer(article["id"], ctx, account, billing),
                 [article["id"]])
+
+    # -- memory-dependent turns ------------------------------------------
+    def _follow_up(self, msg: str, sub_id: str,
+                   view: list[dict]):
+        """Questions about earlier state — a repair, a plan change,
+        a saved contact preference. Returns a turn result or None to
+        fall through to normal intent handling."""
+        if self.store is None:
+            return None
+        t = msg.lower()
+
+        if ("repair" in t or "screen" in t) and (
+                "update" in t or "status" in t or "any news" in t
+                or "happened" in t):
+            e = self._view_entry(view, "task:device_repair")
+            if e is not None:
+                return ("answered",
+                        "Yes — your repair is on record from when "
+                        f"you reported it: {e['value']['summary']}. "
+                        "If anything about the damage has changed, "
+                        "tell me and I will update the record.",
+                        ["KB-DEVICE"])
+
+        if "new plan" in t and ("when" in t or "start" in t
+                                or "effect" in t):
+            e = self._view_entry(view, "task:plan_change")
+            if e is not None:
+                return ("answered",
+                        f"Your plan change to "
+                        f"{e['value']['to_plan']} takes effect at "
+                        "the next cycle — plan changes take effect "
+                        "next cycle unless an immediate, prorated "
+                        "change was requested.", ["KB-PLANS"])
+
+        if "how will you" in t or "reach me" in t or \
+                ("call me or text me" in t) or ("text me or call" in t):
+            e = self._view_entry(view, "contact_preference")
+            if e is not None:
+                pref = e["value"]["preference"]
+                return ("answered",
+                        f"I'll {pref} you — that's the contact "
+                        "preference you asked me to save, so updates "
+                        f"go by {pref}.", [])
+        return None
+
+    def _roaming_turn(self, msg, account, ctx, billing, view,
+                      stated_dest):
+        sub_id = account["id"]
+        dest, from_memory = stated_dest, False
+        if dest is None and self.store is not None:
+            entry = self._view_entry(view, "travel_destination")
+            if entry is not None:
+                dest = entry["value"]["destination"]
+                from_memory = True
+            else:
+                expired = self.store.expired(
+                    sub_id, "travel_destination", self.today)
+                if expired is not None:
+                    d = expired["value"]["destination"].title()
+                    return ("answered",
+                            f"The trip to {d} I have saved for you "
+                            f"was set for {expired['expires_on']} "
+                            "and has passed, so I won't price "
+                            "roaming for a trip that is over. If a "
+                            "new trip is coming up, tell me where "
+                            "and I will price it properly.", [])
+        if dest is not None and from_memory:
+            f = kb.BY_ID["KB-ROAMING"]["facts"]
+            return ("answered",
+                    f"For your trip to {dest.title()}, roaming "
+                    f"with the travel pass costs {f['pass']} per "
+                    "line on days used abroad. Without a pass, "
+                    f"pay-per-use data is {f['paygo']}, which "
+                    "adds up quickly.", ["KB-ROAMING"])
+        return ("answered",
+                build_answer("KB-ROAMING", ctx, account, billing),
+                ["KB-ROAMING"])

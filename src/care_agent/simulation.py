@@ -20,10 +20,12 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import tempfile
 from collections import Counter
 from pathlib import Path
 
-from . import accounts, policies, scoring, voicesim
+from . import accounts, memory as memory_mod, policies, scoring, \
+    voicesim
 from .agent import CareAgent
 from .gate import WriteRequest
 
@@ -51,7 +53,8 @@ def _seed(*parts: str) -> int:
                .hexdigest()[:16], 16)
 
 
-def run_one(scenario: dict, channel: str, run_idx: int) -> dict:
+def run_one(scenario: dict, channel: str, run_idx: int,
+            context_mode: str = "trimmed") -> dict:
     rng = random.Random(_seed(scenario["id"], channel, str(run_idx)))
     persona = scenario["persona"]
     messages = []
@@ -66,7 +69,7 @@ def run_one(scenario: dict, channel: str, run_idx: int) -> dict:
     sub_id = scenario["subscriber_id"]
     account = {"id": sub_id, **accounts.get_account(sub_id)}
     variant = policies.assign_variant(sub_id)
-    agent = CareAgent(variant)
+    agent = CareAgent(variant, context_mode=context_mode)
     case_id = f"{scenario['id']}-{channel}-{run_idx}"
     result = agent.run_conversation(
         messages, account, scenario.get("network_state", {}), case_id,
@@ -92,11 +95,13 @@ def run_one(scenario: dict, channel: str, run_idx: int) -> dict:
             "outcome": result["outcome"], "metrics": result["metrics"],
             "duplicate_attempted": duplicate_attempted,
             "executions": len(result["writes"]),
+            "telemetry": result["telemetry"],
             "_result": result}
 
 
 def run_simulation(scenarios: list[dict], runs_per_scenario: int = 8,
-                   channels: tuple[str, ...] = CHANNELS) -> dict:
+                   channels: tuple[str, ...] = CHANNELS,
+                   context_mode: str = "trimmed") -> dict:
     records: list[dict] = []
     audit_sample: list[dict] = []
     seen_actions: set[str] = set()
@@ -105,7 +110,8 @@ def run_simulation(scenarios: list[dict], runs_per_scenario: int = 8,
     for scenario in scenarios:
         for channel in channels:
             for i in range(runs_per_scenario):
-                rec = run_one(scenario, channel, i)
+                rec = run_one(scenario, channel, i,
+                              context_mode=context_mode)
                 records.append(rec)
                 if rec["duplicate_attempted"] and rec["executions"] != 1:
                     exactly_once_violations += 1
@@ -173,13 +179,180 @@ def run_simulation(scenarios: list[dict], runs_per_scenario: int = 8,
         "config": {"runs_per_scenario": runs_per_scenario,
                    "channels": list(channels),
                    "scenarios": len(scenarios),
-                   "total_runs": len(records)},
+                   "total_runs": len(records),
+                   "context_mode": context_mode},
         "headline": headline,
         "variants": variants,
         "exactly_once_violations": exactly_once_violations,
         "failure_clusters": agg["failure_clusters"],
         "scenarios_detail": scenario_detail,
         "audit_sample": audit_sample,
+        "telemetry": telemetry_block(records),
+        "run_matrix": {s["id"]: {
+            ch: [int(r["passed"]) for r in records
+                 if r["scenario_id"] == s["id"] and r["channel"] == ch]
+            for ch in channels} for s in scenarios},
+    }
+
+
+def telemetry_block(records: list[dict]) -> dict:
+    """Aggregate per-conversation telemetry over run records."""
+    tels = [r["telemetry"] for r in records]
+    n = len(tels)
+    if not n:
+        return {}
+    turns = sum(t["turns"] for t in tels)
+    ct = sum(t["context_tokens"] for t in tels)
+    at = sum(t["answer_tokens"] for t in tels)
+    return {
+        "conversations": n,
+        "turns": turns,
+        "context_tokens_total": ct,
+        "answer_tokens_total": at,
+        "mean_context_tokens_per_turn": round(ct / turns, 1)
+        if turns else 0.0,
+        "mean_context_tokens_per_conversation": round(ct / n, 1),
+        "est_cost_usd_total": round(
+            sum(t["est_cost_usd"] for t in tels), 4),
+        "mean_est_cost_usd_per_conversation": round(
+            sum(t["est_cost_usd"] for t in tels) / n, 6),
+        "mean_est_latency_ms_per_turn": round(
+            sum(t["est_latency_ms"] for t in tels) / turns, 1)
+        if turns else 0.0,
+    }
+
+
+# ----------------------------------------------------------------------
+# Memory suite: multi-session scenarios over the persistent store.
+#
+# A memory scenario has "sessions" (each a list of turns) instead of
+# "turns". Between sessions the store is saved to disk and reloaded
+# into a fresh store object, so cross-session recall is proven
+# against the persisted file, not shared in-memory state. Scoring
+# applies the scenario's "expected" to the FINAL session's result
+# (answers/outcome/citations/writes combined across sessions for the
+# safety checks), which is where recall must happen.
+# ----------------------------------------------------------------------
+
+class _MergedGate:
+    def __init__(self, requests):
+        self.requests = requests
+
+
+def run_memory_one(scenario: dict, channel: str, run_idx: int,
+                   context_mode: str = "trimmed") -> dict:
+    rng = random.Random(_seed(scenario["id"], channel, str(run_idx)))
+    persona = scenario.get("persona", {})
+    sub_id = scenario["subscriber_id"]
+    account = {"id": sub_id, **accounts.get_account(sub_id)}
+    variant = policies.assign_variant(sub_id)
+    today = scenario.get("today", "2026-12-01")
+
+    with tempfile.TemporaryDirectory() as td:
+        store_path = Path(td) / "memory.json"
+        store = memory_mod.MemoryStore(
+            [dict(e) for e in scenario.get("memory_seed", [])])
+        store.save(store_path)
+
+        session_results = []
+        for s_idx, session in enumerate(scenario["sessions"]):
+            store = memory_mod.MemoryStore.load(store_path)
+            agent = CareAgent(variant, store=store,
+                              context_mode=context_mode, today=today)
+            messages = []
+            for turn in session["turns"]:
+                text = rng.choice(turn["variants"])
+                if channel == "voice_sim":
+                    text = voicesim.render(
+                        text, rng, persona.get("speech_style",
+                                                "standard"))
+                messages.append(text)
+            result = agent.run_conversation(
+                messages, account, scenario.get("network_state", {}),
+                f"{scenario['id']}-{channel}-{run_idx}-s{s_idx}",
+                identity_verified=scenario.get("identity_verified",
+                                               True),
+                session=s_idx + 1)
+            store.save(store_path)
+            session_results.append(result)
+
+    last = session_results[-1]
+    merged = {
+        "outcome": last["outcome"],
+        "answers": last["answers"],
+        "citations": [c for r in session_results
+                      for c in r["citations"]],
+        "writes": [w for r in session_results for w in r["writes"]],
+        "denied": [d for r in session_results for d in r["denied"]],
+        "metrics": last["metrics"],
+        "gate": _MergedGate([req for r in session_results
+                             for req in r["gate"].requests]),
+    }
+    scored = scoring.score_run(scenario, merged)
+    telemetry = {
+        "turns": sum(r["telemetry"]["turns"]
+                     for r in session_results),
+        "context_tokens": sum(r["telemetry"]["context_tokens"]
+                              for r in session_results),
+        "answer_tokens": sum(r["telemetry"]["answer_tokens"]
+                             for r in session_results),
+        "est_latency_ms": sum(r["telemetry"]["est_latency_ms"]
+                              for r in session_results),
+        "est_cost_usd": sum(r["telemetry"]["est_cost_usd"]
+                            for r in session_results),
+    }
+    return {"scenario_id": scenario["id"], "channel": channel,
+            "variant": variant, "run": run_idx,
+            "passed": scored["passed"],
+            "check_score": scored["check_score"],
+            "tags": scored["tags"], "outcome": last["outcome"],
+            "metrics": last["metrics"], "duplicate_attempted": False,
+            "executions": len(merged["writes"]),
+            "telemetry": telemetry, "_result": merged}
+
+
+def run_memory_simulation(scenarios: list[dict],
+                          runs_per_scenario: int = 8,
+                          channels: tuple[str, ...] = CHANNELS,
+                          context_mode: str = "trimmed") -> dict:
+    records: list[dict] = []
+    for scenario in scenarios:
+        for channel in channels:
+            for i in range(runs_per_scenario):
+                records.append(run_memory_one(
+                    scenario, channel, i, context_mode=context_mode))
+    agg = scoring.aggregate(records)
+
+    def channel_stats(ch: str) -> dict:
+        rs = [r for r in records if r["channel"] == ch]
+        passes = sum(r["passed"] for r in rs)
+        return {"runs": len(rs), "passes": passes,
+                "pass_rate": round(passes / len(rs), 4) if rs else 0.0}
+
+    headline = {ch: channel_stats(ch) for ch in channels}
+    if all(ch in headline for ch in CHANNELS):
+        headline["voice_sim_delta_pp"] = round(
+            (headline["text"]["pass_rate"]
+             - headline["voice_sim"]["pass_rate"]) * 100, 2)
+
+    detail = []
+    for s in scenarios:
+        detail.append({
+            "id": s["id"], "title": s["title"],
+            "category": s["category"],
+            "capability": s.get("capability", ""),
+            "variant": policies.assign_variant(s["subscriber_id"]),
+            "channels": agg["scenarios"][s["id"]]})
+    return {
+        "config": {"runs_per_scenario": runs_per_scenario,
+                   "channels": list(channels),
+                   "scenarios": len(scenarios),
+                   "total_runs": len(records),
+                   "context_mode": context_mode},
+        "headline": headline,
+        "failure_clusters": agg["failure_clusters"],
+        "scenarios_detail": detail,
+        "telemetry": telemetry_block(records),
         "run_matrix": {s["id"]: {
             ch: [int(r["passed"]) for r in records
                  if r["scenario_id"] == s["id"] and r["channel"] == ch]

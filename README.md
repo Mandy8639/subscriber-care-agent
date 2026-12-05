@@ -9,6 +9,14 @@ Built for the Sierra *Software Engineer, Agent — Tech, Media & Telecom*
 role. Not affiliated with Sierra. All data is synthetic, the engine is
 deterministic, and the whole suite runs for **$0 with no model calls**.
 
+**Extended for the Act *Applied AI Engineer* role** with the two
+capabilities that JD names and the base repo did not have: a
+**persistent conversation-memory / context layer** for multi-step
+tasks, and **per-run latency + token/cost instrumentation** with a
+measured context-trimming optimisation. Both are proved on their own
+frozen, hash-locked suites below — and the original 26-scenario
+suite's numbers are unchanged by the extension.
+
 **Live demo:** https://mandy8639.github.io/subscriber-care-agent/ —
 the dashboard served from GitHub Pages, running entirely in the
 browser from a frozen snapshot of the real simulation results below.
@@ -27,8 +35,36 @@ browser from a frozen snapshot of the real simulation results below.
 | B proactive outage-credit rate | 87.5% (A: 0%, by design) |
 | Exactly-once violations (incl. duplicate-submission scenario) | **0** |
 | Ungated writes across all 416 runs | **0** |
-| Tests | **31/31 pass** |
+| Tests | **46/46 pass** |
 | Scenario set | frozen, sha256-locked (`sim/scenarios.sha256`) |
+
+### Memory suite (frozen, `sim/memory_scenarios.json`, hash-locked)
+
+| Check | Result |
+| --- | --- |
+| Scenarios × runs × channels | 8 × 8 × 2 = **128 conversations** |
+| Text channel pass-rate | **64/64 (100%)** |
+| Voice-sim channel pass-rate | **44/64 (68.8%)** |
+| Capabilities covered | cross-session recall · within-conversation anaphora · task state (repair, plan change) · superseded (stale) memory · expired memory · subscriber isolation · contact-preference recall |
+| Pass-rate cost of context trimming | **0** — identical rates in full and trimmed modes |
+
+### Context-trimming optimisation (measured on the original suite)
+
+| Measure | Full assembly | Trimmed assembly | Delta |
+| --- | --- | --- | --- |
+| Mean context tokens / turn | 175.2 | 81.8 | **−53.3%** |
+| Mean est. cost / conversation | $0.000046 | $0.000031 | **−32.6%** |
+| Mean est. latency / turn (modelled) | 388.6 ms | 379.2 ms | −2.4% |
+| Pass-rates (text / voice-sim) | 100% / 84.1% | 100% / 84.1% | unchanged |
+
+Tokens are counted on the assembled context with the repo's word
+tokenizer; cost is priced at $0.15/1M input + $0.60/1M output tokens
+(a small hosted model's list prices); latency is *modelled* from
+token counts (10,000 tok/s prefill, 80 tok/s decode) — there is no
+live model call to time in a deterministic engine, and the README
+does not pretend otherwise. Latency barely moves because it is
+dominated by answer decoding, which trimming does not touch; the
+win is in the prompt budget, which is the inference-cost lever.
 
 The text channel is clean because the phrasings are unambiguous. The
 voice-sim channel is where the information is — failures cluster into
@@ -92,6 +128,40 @@ subscriber message (text, or voice-sim transcript)
   scenarios. **This is a transcript-level simulation, not real-time
   telephony** — no audio, no streaming ASR/TTS, no latency or
   turn-taking model.
+- **Persistent conversation memory** — a per-subscriber memory
+  store (facts, preferences, open task state) persisted to disk and
+  reloaded between sessions, so a fact stated on Monday prices a
+  question asked on Friday: travel destinations, contact
+  preferences, and the state of multi-step tasks (a repair opened
+  in session 1, a plan change executed in session 1) are recalled
+  in session 2, including anaphoric follow-ups ("how much is it
+  *there*?"). Three failure modes are designed against, and each
+  has frozen cases: **stale memory** (a changed destination
+  supersedes the old one — the old fact is scored as a hard fail
+  if asserted), **expired memory** (a trip whose dates have passed
+  is reported as passed, never priced as live), and **leakage**
+  (one subscriber's memory is never visible in another's
+  conversation). Memory writes come from explicit statements and
+  completed actions, by deterministic rules — auditable in the
+  store file, no model calls. On the voice-sim channel the memory
+  suite drops to 68.8%: the failures cluster on the *statement*
+  turns, where ASR noise garbles the fact before it ever reaches
+  memory ("travelling to…" loses a word; "switch"→"which" sinks a
+  plan-change statement), plus two runs where a garbled correction
+  left the stale destination current. Task-state, expiry and
+  isolation cases are noise-robust (100% on both channels).
+  Memory quality is bounded by transcript quality — the same
+  lesson as the base suite, now measured for memory specifically.
+- **Context assembly + telemetry** — every turn assembles the
+  context a model call would carry (system preamble, subscriber
+  context, memory view, retrieved articles, history), counts its
+  tokens, and prices it. Two assembly modes run over the identical
+  frozen suites: *full* (everything) and *trimmed* (only the
+  memory entries the turn's intent can use, top-1 article facts,
+  last two history turns). Trimming cuts mean context tokens per
+  turn by **53.3%** and modelled cost per conversation by
+  **32.6%**, at **identical pass-rates** on both suites — the
+  optimisation is the measured delta, not a claim.
 - **Personalization + experimentation** — subscriber context (plan,
   tenure, loyalty eligibility, usage) is assembled per conversation.
   Two response policies run as a deterministic A/B experiment
@@ -121,7 +191,7 @@ variation, which is the part of the method that transfers.
 - **No real-time voice.** The voice channel is degraded text. Nothing
   here demonstrates streaming ASR/TTS, interruption handling,
   latency budgets, or telephony infrastructure.
-- **No production scale.** 416 synthetic conversations say nothing
+- **No production scale.** 544 synthetic conversations say nothing
   about millions of production interactions, and the numbers are
   pilot-scale by construction.
 - **No external customer delivery.** The subscribers are synthetic;
@@ -130,6 +200,16 @@ variation, which is the part of the method that transfers.
 - **No LLM.** The agent is deterministic rules + retrieval, chosen so
   every number is reproducible for $0. The harness design is
   model-agnostic; the scores are this agent's scores.
+- **No open-model serving or fine-tuning.** Nothing here serves a
+  Llama/Qwen-class model (no vLLM) or trains one (no PyTorch/JAX
+  fine-tuning). Those are named gaps against the Act JD, stated
+  plainly rather than papered over.
+- **Memory is a structured store, not a vector database.** Recall
+  is by key and intent relevance over explicit entries — the design
+  a care workflow can audit — not embedding similarity over free
+  text. The token counts are the repo tokenizer's counts of the
+  assembled context, not a vendor BPE count, and latency is
+  modelled from those counts, not measured from a live model.
 
 ## Credits — patterns reused from my earlier builds
 
@@ -149,8 +229,8 @@ personalization experiment.
 
 ```bash
 python -m venv .venv && .venv/bin/pip install pytest
-.venv/bin/python -m pytest            # 31 tests
-.venv/bin/python sim/run_simulation.py --runs 8   # rewrites sim/results.json + docs/snapshot.json
+.venv/bin/python -m pytest            # 46 tests
+.venv/bin/python sim/run_simulation.py --runs 8   # both suites, both context modes -> sim/results.json + docs/snapshot.json
 # optional local API (dashboard works without it):
 pip install fastapi uvicorn && uvicorn api:app --port 8000
 ```
@@ -162,7 +242,10 @@ src/care_agent/  kb.py (knowledge base + retrieval) · accounts.py (ground truth
                  agent.py (care agent) · gate.py (approval + idempotency)
                  policies.py (context + A/B variants) · voicesim.py (noise channel)
                  simulation.py (multi-run harness) · scoring.py
+                 memory.py (persistent per-subscriber memory store)
+                 context.py (context assembly + token/cost/latency telemetry)
 sim/             scenarios.json (frozen) · scenarios.sha256 · run_simulation.py · results.json
-tests/           gate, idempotency, scoring, agent, simulation suites
+                 memory_scenarios.json (frozen) · memory_scenarios.sha256
+tests/           gate, idempotency, scoring, agent, simulation, memory, context suites
 docs/            GitHub Pages dashboard (frozen snapshot, API fallback)
 ```

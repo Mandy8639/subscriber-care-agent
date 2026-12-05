@@ -50,6 +50,25 @@
 </section>
 
 <section>
+  <h2>Conversation memory — frozen memory suite</h2>
+  <p>Eight multi-session scenarios over a persistent per-subscriber
+  memory store (saved to disk and reloaded between sessions):
+  cross-session recall, task state, superseded and expired facts,
+  and isolation between subscribers.</p>
+  <div id="memory"></div>
+</section>
+
+<section>
+  <h2>Context &amp; cost telemetry — the trimming optimisation</h2>
+  <p>Every turn's assembled context is token-counted and priced.
+  <strong>Full</strong> assembly carries every memory entry, three
+  full KB articles and the whole history; <strong>trimmed</strong>
+  carries only what the turn's intent can use. Same frozen suites,
+  both modes:</p>
+  <div id="telemetry"></div>
+</section>
+
+<section>
   <h2>Gated-write audit trail (sample)</h2>
   <p>Every CRM write is proposed, decided by the approval policy, and
   executed exactly once under an idempotency key. Sample of executed
